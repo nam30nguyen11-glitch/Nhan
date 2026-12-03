@@ -370,12 +370,14 @@ function readSeoRows(rows, readRow, emptyRow){
   const imprEnd  = clickStart >= 0 ? clickStart : rows.length;
   const clickEnd = leadIdx >= 0 ? leadIdx : rows.length;
 
+  // fallbackOffset = null -> không có vị trí dự phòng: không thấy nhãn thì để trống
   const pick = (from, to, test, fallbackOffset) => {
     if(from < 0) return emptyRow();
     for(let i = from; i < to; i++){
       const label = norm((rows[i] || [])[1]);
       if(label && test(label)) return readRow(i);
     }
+    if(fallbackOffset === null) return emptyRow();
     return readRow(from + fallbackOffset);
   };
 
@@ -385,21 +387,22 @@ function readSeoRows(rows, readRow, emptyRow){
   const isImage  = l => l.includes('hinh anh');
   const isMulti  = l => l.includes('phuong thuc');       // "Đa phương thức"
   const isCoc    = l => l.includes('coc coc');
-  const isAISrch = l => l.includes('ai search');
+  const isAISrch = l => l.includes('ai search') || l.includes('gpt') || l.includes('gemini');  // dòng AI search / (GPT, Gemini,...)
 
   return {
-    imprGoogle:     pick(imprStart,  imprEnd,  isGoogle, 0),
-    imprAIOverview: pick(imprStart,  imprEnd,  isAIOv,   1),
-    imprBing:       pick(imprStart,  imprEnd,  isBing,   2),
-    imprImage:      pick(imprStart,  imprEnd,  isImage,  3),
-    imprMulti:      pick(imprStart,  imprEnd,  isMulti,  4),
-    clickImage:     pick(clickStart, clickEnd, isImage,  0),
-    clickMulti:     pick(clickStart, clickEnd, isMulti,  1),
-    clickGoogle:    pick(clickStart, clickEnd, isGoogle, 2),
-    clickBing:      pick(clickStart, clickEnd, isBing,   3),
-    clickCoc:       pick(clickStart, clickEnd, isCoc,    4),
-    clickAI:        pick(clickStart, clickEnd, isAISrch, 5),
-    leadRow:        leadIdx >= 0 ? readRow(leadIdx) : emptyRow(),
+    imprGoogle:      pick(imprStart,  imprEnd,  isGoogle, 0),
+    imprAIOverview:  pick(imprStart,  imprEnd,  isAIOv,   1),
+    imprBing:        pick(imprStart,  imprEnd,  isBing,   2),
+    imprImage:       pick(imprStart,  imprEnd,  isImage,  3),
+    imprMulti:       pick(imprStart,  imprEnd,  isMulti,  4),
+    clickImage:      pick(clickStart, clickEnd, isImage,  0),
+    clickMulti:      pick(clickStart, clickEnd, isMulti,  1),
+    clickGoogle:     pick(clickStart, clickEnd, isGoogle, 2),
+    clickAIOverview: pick(clickStart, clickEnd, isAIOv,   null),   // hàng mới: Click - AI Overview (Google)
+    clickBing:       pick(clickStart, clickEnd, isBing,   4),
+    clickCoc:        pick(clickStart, clickEnd, isCoc,    5),
+    clickAI:         pick(clickStart, clickEnd, isAISrch, 6),
+    leadRow:         leadIdx >= 0 ? readRow(leadIdx) : emptyRow(),
     missing: [imprStart < 0 && 'Impression', clickStart < 0 && 'Click', leadIdx < 0 && 'Leads'].filter(Boolean)
   };
 }
@@ -612,12 +615,12 @@ async function loadWeekly(){
     // Dò các hàng theo NHÃN ở cột B (không đếm cứng số dòng) — xem readSeoRows()
     const {
       imprGoogle, imprAIOverview, imprBing, imprImage, imprMulti,
-      clickImage, clickMulti, clickGoogle, clickBing, clickCoc, clickAI,
+      clickImage, clickMulti, clickGoogle, clickAIOverview, clickBing, clickCoc, clickAI,
       leadRow: leadWeek
     } = readSeoRows(rows, readRow, () => colRange.map(()=>null));
 
     const imprTotal  = addArr(imprGoogle, imprAIOverview, imprBing, imprImage, imprMulti);
-    const clickTotal = addArr(clickImage, clickMulti, clickGoogle, clickBing, clickCoc, clickAI);
+    const clickTotal = addArr(clickImage, clickMulti, clickGoogle, clickAIOverview, clickBing, clickCoc, clickAI);
 
     const anyData = [...imprTotal, ...clickTotal, ...leadWeek].some(v=>v!==null);
 
@@ -637,9 +640,10 @@ async function loadWeekly(){
       {label:'Click - Hình ảnh', data:clickImage},
       {label:'Click - Đa phương thức', data:clickMulti},
       {label:'Click - Google', data:clickGoogle},
+      {label:'Click - AI Overview (Google)', data:clickAIOverview},
       {label:'Click - Bing', data:clickBing},
       {label:'Click - Cốc Cốc, Backlink', data:clickCoc},
-      {label:'Click - AI search', data:clickAI},
+      {label:'Click (GPT, Gemini,...)', data:clickAI},
       {label:'Lead', data:leadWeek}
     ]);
 
@@ -689,12 +693,12 @@ async function loadDaily(){
     // Dò các hàng theo NHÃN ở cột B (không đếm cứng số dòng) — xem readSeoRows()
     const {
       imprGoogle, imprAIOverview, imprBing, imprImage, imprMulti,
-      clickImage, clickMulti, clickGoogle, clickBing, clickCoc, clickAI,
+      clickImage, clickMulti, clickGoogle, clickAIOverview, clickBing, clickCoc, clickAI,
       leadRow: leadDay
     } = readSeoRows(rows, readRow, () => colRange.map(()=>null));
 
     const imprTotal  = addArr(imprGoogle, imprAIOverview, imprBing, imprImage, imprMulti);
-    const clickTotal = addArr(clickImage, clickMulti, clickGoogle, clickBing, clickCoc, clickAI);
+    const clickTotal = addArr(clickImage, clickMulti, clickGoogle, clickAIOverview, clickBing, clickCoc, clickAI);
 
     const anyData = [...imprTotal, ...clickTotal, ...leadDay].some(v=>v!==null);
 
@@ -714,9 +718,10 @@ async function loadDaily(){
       {label:'Click - Hình ảnh', data:clickImage},
       {label:'Click - Đa phương thức', data:clickMulti},
       {label:'Click - Google', data:clickGoogle},
+      {label:'Click - AI Overview (Google)', data:clickAIOverview},
       {label:'Click - Bing', data:clickBing},
       {label:'Click - Cốc Cốc, Backlink', data:clickCoc},
-      {label:'Click - AI search', data:clickAI},
+      {label:'Click (GPT, Gemini,...)', data:clickAI},
       {label:'Lead', data:leadDay}
     ]);
 
